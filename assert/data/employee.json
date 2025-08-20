@@ -1,0 +1,27 @@
+[
+  {
+    "ID": 1,
+    "name": "deep",
+    "jobrole": "IT"
+  },
+  {
+    "ID": 2,
+    "name": "mahke",
+    "jobrole": "ui"
+  },
+  {
+    "ID": 3,
+    "name": "raj",
+    "jobrole": "ux"
+  },
+  {
+    "ID": 4,
+    "name": "taj",
+    "jobrole": "DBMS"
+  },
+  {
+    "ID": 5,
+    "name": "rishi",
+    "jobrole": "flutter ex"
+  }
+]

@@ -1,0 +1,10 @@
+{
+  "boxId": "box123",
+  "boxName": "Rishi Box Cricket",
+  "boxPrice": 500,
+  "boxOwnerId": "owner456",
+  "boxTimeSlot": {
+    "start": "08:00",
+    "end": "22:00"
+  }
+}
