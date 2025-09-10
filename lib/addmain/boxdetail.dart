@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'booknow.dart';
 import 'homepage.dart';
+import 'shimmer_utils.dart';
 
 class BoxDetail extends StatefulWidget {
   final dynamic boxId;
@@ -27,7 +27,6 @@ class _BoxDetailState extends State<BoxDetail> {
         width: screenW,
         child: Stack(
           children: [
-            // Header Image
             Container(
               padding: const EdgeInsets.only(top: 35),
               alignment: Alignment.topCenter,
@@ -36,7 +35,6 @@ class _BoxDetailState extends State<BoxDetail> {
               child: Image.asset("assert/img/Ball.png"),
             ),
 
-            // Back Arrow
             Positioned(
               top: 40,
               left: 30,
@@ -51,12 +49,11 @@ class _BoxDetailState extends State<BoxDetail> {
               ),
             ),
 
-            // Main Content
             Positioned(
-              top: 170,
+              top: 120,
               child: Container(
                 width: screenW,
-                height: screenH * 0.82,
+                height: screenH * 0.85,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                 decoration: const BoxDecoration(
                   color: Color.fromRGBO(255, 250, 220, 1),
@@ -72,7 +69,20 @@ class _BoxDetailState extends State<BoxDetail> {
                       .get(),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
+                      return SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            ShimmerUtils.cardShimmer(height: 200),
+                            const SizedBox(height: 20),
+                            ShimmerUtils.cardShimmer(height: 80),
+                            ShimmerUtils.cardShimmer(height: 80),
+                            ShimmerUtils.cardShimmer(height: 80),
+                            ShimmerUtils.cardShimmer(height: 80),
+                            const SizedBox(height: 20),
+                            ShimmerUtils.buttonShimmer(),
+                          ],
+                        ),
+                      );
                     }
 
                     if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -82,7 +92,6 @@ class _BoxDetailState extends State<BoxDetail> {
                     final box = snapshot.data!.docs.first;
                     final name = box['boxName'] ?? 'No Name';
 
-                    // ✅ Price formatting logic - removes ".0" if integer
                     final double priceValue = (box['boxPrice'] ?? 0).toDouble();
                     final String priceText = priceValue == priceValue.toInt()
                         ? priceValue.toInt().toString()
@@ -92,106 +101,129 @@ class _BoxDetailState extends State<BoxDetail> {
                     final image = box['boxPhotos'] ?? '';
                     final detail = box['boxDetails'] ?? 'No Details';
 
-                    return Column(
+                    return Stack(
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(20),
-                          child: Image.network(
-                            image,
-                            width: double.infinity,
-                            height: 200,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Expanded(
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 85),
                           child: SingleChildScrollView(
                             child: Column(
                               children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Image.network(
+                                    image,
+                                    width: double.infinity,
+                                    height: 200,
+                                    fit: BoxFit.cover,
+                                    loadingBuilder: (context, child, loadingProgress) {
+                                      if (loadingProgress == null) return child;
+                                      return SizedBox(
+                                        width: double.infinity,
+                                        height: 200,
+                                        child: ShimmerUtils.cardShimmer(height: 200),
+                                      );
+                                    },
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return Container(
+                                        width: double.infinity,
+                                        height: 200,
+                                        color: Colors.grey,
+                                        child: const Center(
+                                          child: Text(
+                                            'Image Load Error',
+                                            style: TextStyle(color: Colors.red),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
                                 fancyCard(Icons.storefront, "Box Name", name),
-                                fancyPriceCard(priceText), // ✅ now using formatted price
+                                fancyPriceCard(priceText),
                                 fancyCard(Icons.location_on_outlined, "Box Address", address, isAddress: true),
                                 fancyCard(Icons.info_outline, "Box Details", detail),
+                                const SizedBox(height: 20),
                               ],
                             ),
                           ),
                         ),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: () async {
-                              try {
-                                print('Book Now pressed');
-                                final query = await FirebaseFirestore.instance
-                                    .collection('box_detail')
-                                    .where('boxId', isEqualTo: box['boxId'])
-                                    .get();
-                                print('Query docs length: ${query.docs.length}');
-                                if (query.docs.isEmpty) {
-                                  throw Exception('Box document does not exist for boxId: ${box['boxId']}');
-                                }
-                                final boxData = box.data() as Map<String, dynamic>;
-                                print('boxData: $boxData');
-                                final openingTimeSlot = boxData['openingTimeSlot'];
-                                final closingTimeSlot = boxData['closingTimeSlot'];
-                                print('openingTimeSlot: $openingTimeSlot');
-                                print('closingTimeSlot: $closingTimeSlot');
-                                if (openingTimeSlot == null || closingTimeSlot == null) {
-                                  throw Exception('Missing openingTimeSlot or closingTimeSlot in Firestore for boxId: ${box['boxId']}');
-                                }
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 10,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 0),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: () async {
+                                  try {
+                                    final query = await FirebaseFirestore.instance
+                                        .collection('box_detail')
+                                        .where('boxId', isEqualTo: box['boxId'])
+                                        .get();
+                                    if (query.docs.isEmpty) {
+                                      throw Exception('Box not found');
+                                    }
+                                    final boxData = box.data() as Map<String, dynamic>;
+                                    final openingTimeSlot = boxData['openingTimeSlot'];
+                                    final closingTimeSlot = boxData['closingTimeSlot'];
+                                    if (openingTimeSlot == null || closingTimeSlot == null) {
+                                      throw Exception('Missing opening or closing time');
+                                    }
 
-                                // Get ownerId with fallback
-                                String ownerId = '';
-                                if (boxData.containsKey('ownerId')) {
-                                  ownerId = boxData['ownerId']?.toString() ?? '';
-                                } else if (boxData.containsKey('owner_id')) {
-                                  ownerId = boxData['owner_id']?.toString() ?? '';
-                                } else {
-                                  ownerId = box.id;
-                                }
+                                    String ownerId = '';
+                                    if (boxData.containsKey('ownerId')) {
+                                      ownerId = boxData['ownerId']?.toString() ?? '';
+                                    } else if (boxData.containsKey('owner_id')) {
+                                      ownerId = boxData['owner_id']?.toString() ?? '';
+                                    } else {
+                                      ownerId = box.id;
+                                    }
 
-                                if (ownerId.isEmpty) {
-                                  throw Exception('Owner ID not found for this box');
-                                }
+                                    if (ownerId.isEmpty) {
+                                      throw Exception('Owner ID not found');
+                                    }
 
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => DateHeaderPage(
-                                      boxId: box['boxId'],
-                                      boxName: box['boxName'] ?? 'Unknown Box',
-                                      ownerId: ownerId,
-                                      openingTimeSlot: openingTimeSlot,
-                                      closingTimeSlot: closingTimeSlot,
-                                    ),
-                                  ),
-                                );
-                              } catch (e, st) {
-                                print('Book Now error: $e');
-                                print(st);
-                                showDialog(
-                                  context: context,
-                                  builder: (context) => AlertDialog(
-                                    title: const Text('Error'),
-                                    content: Text(e.toString()),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.of(context).pop(),
-                                        child: const Text('OK'),
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => DateHeaderPage(
+                                          boxId: box['boxId'],
+                                          boxName: box['boxName'] ?? 'Unknown Box',
+                                          ownerId: ownerId,
+                                          openingTimeSlot: openingTimeSlot,
+                                          closingTimeSlot: closingTimeSlot,
+                                        ),
                                       ),
-                                    ],
+                                    );
+                                  } catch (e) {
+                                    showDialog(
+                                      context: context,
+                                      builder: (context) => AlertDialog(
+                                        title: const Text('Error'),
+                                        content: Text(e.toString()),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.of(context).pop(),
+                                            child: const Text('OK'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }
+                                },
+                                icon: const Icon(Icons.shopping_cart_checkout),
+                                label: const Text("Book Now", style: TextStyle(fontSize: 18)),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.green[700],
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(30),
                                   ),
-                                );
-                              }
-                            },
-                            icon: const Icon(Icons.shopping_cart_checkout),
-                            label: const Text("Book Now", style: TextStyle(fontSize: 18)),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.green[700],
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(30),
+                                ),
                               ),
                             ),
                           ),
@@ -235,31 +267,17 @@ class _BoxDetailState extends State<BoxDetail> {
                   ),
                   const SizedBox(height: 8),
                   isAddress
-                      ? InkWell(
-                    onTap: () async {
-                      final query = Uri.encodeComponent(value);
-                      final url = "https://www.google.com/maps/search/?api=1&query=$query";
-                      if (await canLaunchUrl(Uri.parse(url))) {
-                        await launchUrl(Uri.parse(url));
-                      } else {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Could not open Google Maps')),
-                        );
-                      }
-                    },
-                    child: Text(
-                      value,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        color: Colors.blue,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  )
+                      ? Text(
+                          value,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            color: Colors.black54,
+                          ),
+                        )
                       : Text(
-                    value,
-                    style: const TextStyle(fontSize: 16, color: Colors.black54),
-                  ),
+                          value,
+                          style: const TextStyle(fontSize: 16, color: Colors.black54),
+                        ),
                 ],
               ),
             ),

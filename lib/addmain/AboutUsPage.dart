@@ -41,7 +41,6 @@ class AboutUsPage extends StatelessWidget {
             children: [
               const SizedBox(height: 20),
 
-              // Main Information Card
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(24),
@@ -60,7 +59,6 @@ class AboutUsPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // App Logo & Name
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -92,7 +90,6 @@ class AboutUsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
 
-                    // University & Award
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -146,7 +143,6 @@ class AboutUsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 24),
 
-                    // Developers Section
                     const Text(
                       "Designed & Developed by:",
                       style: TextStyle(
@@ -166,7 +162,6 @@ class AboutUsPage extends StatelessWidget {
                     _buildDeveloperRow("Deep Faldu", "23020201051"),
                     const SizedBox(height: 24),
 
-                    // App Description
                     const Text(
                       "\"CricketBox\" is a college project designed to help cricket box owners and players connect in the most modern, efficient way. Book your favorite cricket ground with ease!",
                       style: TextStyle(
@@ -178,7 +173,6 @@ class AboutUsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
 
-                    // Copyright
                     const Text(
                       "© 2025 CricketBox Team @ Darshan University Rajkot, Gujarat",
                       style: TextStyle(
@@ -193,7 +187,6 @@ class AboutUsPage extends StatelessWidget {
 
               const SizedBox(height: 20),
 
-              // Open Source & Licenses Card
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
@@ -245,7 +238,6 @@ class AboutUsPage extends StatelessWidget {
 
               const SizedBox(height: 30),
 
-              // Contact Information
               const Text(
                 "Contact: cricketboxapp@gmail.com",
                 style: TextStyle(

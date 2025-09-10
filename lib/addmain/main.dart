@@ -4,9 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
-import 'package:rishiproject/addmain/acountdetail.dart';
 import 'package:video_player/video_player.dart';
-
 import 'boxownerhomepage.dart';
 import 'homepage.dart';
 import 'loginpage.dart';
@@ -16,6 +14,15 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.white,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.dark,
+    statusBarIconBrightness: Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
+  ));
   runApp(const SplashWrapper());
 }
 
@@ -36,8 +43,16 @@ class _SplashWrapperState extends State<SplashWrapper> {
   void initState() {
     super.initState();
 
-    // Hide system UI for the splash video only
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
+
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarContrastEnforced: false,
+    ));
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
@@ -54,7 +69,7 @@ class _SplashWrapperState extends State<SplashWrapper> {
           _isLoading = false;
           _errorMessage = "Failed to load video";
         });
-        print('Video initialization error: $error');
+        
       });
 
     _controller.addListener(() {
@@ -67,15 +82,29 @@ class _SplashWrapperState extends State<SplashWrapper> {
   void _endSplash() {
     setState(() {
       _videoEnded = true;
-      // Restore system UI immediately when splash ends
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarDividerColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarContrastEnforced: false,
+      ));
     });
   }
 
   @override
   void dispose() {
-    // Restore system UI just in case
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.white,
+      systemNavigationBarDividerColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarIconBrightness: Brightness.dark,
+      systemNavigationBarContrastEnforced: false,
+    ));
     SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
@@ -129,32 +158,11 @@ class _SplashWrapperState extends State<SplashWrapper> {
                       style: const TextStyle(color: Colors.white, fontSize: 16),
                     ),
                     const SizedBox(height: 24),
-                    ElevatedButton(
-                      onPressed: _endSplash,
-                      child: const Text('Skip Video'),
-                    ),
+                    
                   ],
                 ),
               ),
-            if (!_isLoading && _errorMessage == null)
-              Positioned(
-                top: MediaQuery.of(context).padding.top + 16,
-                right: 16,
-                child: GestureDetector(
-                  onTap: _endSplash,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Skip',
-                      style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
-                    ),
-                  ),
-                ),
-              ),
+
           ],
         ),
       ),
@@ -167,7 +175,6 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Ensure UI bars are shown for the rest of the app
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     return const MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -227,8 +234,7 @@ class AuthChecker extends StatelessWidget {
                   }
                 }
 
-                return const homepage();
-              },
+                return const homepage();              },
             );
           },
         );

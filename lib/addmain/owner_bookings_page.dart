@@ -1,23 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'shimmer_utils.dart';
 
 class OwnerBookingsPage extends StatelessWidget {
   final String ownerId;
   const OwnerBookingsPage({Key? key, required this.ownerId}) : super(key: key);
 
-  // Get only future or ongoing bookings
   Future<List<QueryDocumentSnapshot>> _getOwnerBookings() async {
     try {
       final List<QueryDocumentSnapshot> allBookings = [];
 
-      // First try direct match on ownerId
       final directOwnerBookings = await FirebaseFirestore.instance
           .collection('bookings')
           .where('ownerId', isEqualTo: ownerId)
           .get();
       allBookings.addAll(directOwnerBookings.docs);
 
-      // If none found, check boxes owned by this owner
       if (directOwnerBookings.docs.isEmpty) {
         final ownerBoxes = await FirebaseFirestore.instance
             .collection('box_detail')
@@ -37,10 +35,8 @@ class OwnerBookingsPage extends StatelessWidget {
 
       final now = DateTime.now();
 
-      // ▼ FILTER: Keep only bookings that haven't ended yet
       final upcomingBookings = allBookings.where((doc) {
         try {
-          // Parse booking date
           final date = DateTime.parse(doc['date']);
           final endTime = doc['endTime'] ?? '';
           DateTime bookingEnd;
@@ -56,7 +52,7 @@ class OwnerBookingsPage extends StatelessWidget {
 
           return bookingEnd.isAfter(now);
         } catch (e) {
-          return true; // if parsing fails, keep it
+          return true;
         }
       }).toList();
 
@@ -91,7 +87,13 @@ class OwnerBookingsPage extends StatelessWidget {
           future: _getOwnerBookings(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return ListView(
+                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+                children: List.generate(
+                  5,
+                  (index) => ShimmerUtils.bookingHistoryShimmer(),
+                ),
+              );
             }
             if (snapshot.hasError) {
               return const Center(child: Text('Error loading bookings'));

@@ -32,10 +32,12 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
   late List<DateTime> weekDates;
   late DateTime selectedDate;
 
-  late List<String> allowedHours; // Converted from opening and closing slots
+  late List<String> allowedHours;
   int selectedDuration = 1;
 
   double boxPrice = 0;
+  String openingTimeSlot = "09:00"; // Default values
+  String closingTimeSlot = "22:00"; // Default values
 
   String? selectedStartHour;
 
@@ -52,8 +54,7 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
   void initState() {
     super.initState();
     _generateWeekFromToday();
-    _parseAllowedHours();
-    _fetchBoxPrice();
+    _fetchBoxDetails(); // Fetch box details including time slots
     fetchBookedSlots();
   }
 
@@ -65,8 +66,8 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
 
   void _parseAllowedHours() {
     // Parse strings like "10:0" -> 10 etc.
-    int openH = _parseHour(widget.openingTimeSlot);
-    int closeH = _parseHour(widget.closingTimeSlot);
+    int openH = _parseHour(openingTimeSlot);
+    int closeH = _parseHour(closingTimeSlot);
 
     allowedHours = [];
     for (int h = openH; h < closeH; h++) {
@@ -78,19 +79,14 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     }
   }
 
-  // Helper method to check if a time slot is in the past
   bool _isTimeSlotInPast(String timeSlot) {
-    // Get current IST time (UTC + 5:30)
     DateTime now = _getCurrentISTTime();
-
-    // If selected date is today, check if time slot has passed
     if (_isToday(selectedDate)) {
       int slotHour = _parseHour(timeSlot);
       int currentHour = now.hour;
-      int currentMinute = now.minute;
-
-      // If current time is past this slot, mark it as unavailable
-      if (slotHour < currentHour || (slotHour == currentHour && currentMinute >= 0)) {
+      // Only consider a time slot as past if the current hour has already passed
+      // For the current hour, we allow booking as long as there's still time left
+      if (slotHour < currentHour) {
         return true;
       }
     }
@@ -98,7 +94,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     return false;
   }
 
-  // Helper method to get current IST time
   DateTime _getCurrentISTTime() {
     return DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
   }
@@ -111,7 +106,7 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     }
   }
 
-  Future<void> _fetchBoxPrice() async {
+  Future<void> _fetchBoxDetails() async {
     try {
       final query = await FirebaseFirestore.instance
           .collection('box_detail')
@@ -120,9 +115,15 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
 
       if (query.docs.isNotEmpty) {
         final data = query.docs.first.data();
+        print('Fetched box data: $data');
+        
+        // Extract opening and closing time slots from database
+        openingTimeSlot = data['openingTimeSlot']?.toString() ?? '09:00';
+        closingTimeSlot = data['closingTimeSlot']?.toString() ?? '22:00';
+        
+        // Extract box price
         final dynamic price = data['boxPrice'] ?? 1;
         print('Fetched price: $price');
-
         double parsedPrice;
 
         if (price is int) {
@@ -138,17 +139,26 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
         setState(() {
           boxPrice = parsedPrice;
         });
+        
+        // Parse allowed hours after getting the time slots
+        _parseAllowedHours();
       } else {
-        // No docs found, fallback boxPrice
+        // No docs found, use fallback values
         setState(() {
           boxPrice = 1;
+          openingTimeSlot = '09:00';
+          closingTimeSlot = '22:00';
         });
+        _parseAllowedHours();
       }
     } catch (e) {
-      // In case of error, fallback price = 3
+      // In case of error, use fallback values
       setState(() {
         boxPrice = 3;
+        openingTimeSlot = '09:00';
+        closingTimeSlot = '22:00';
       });
+      _parseAllowedHours();
     }
   }
 
@@ -266,15 +276,13 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     return endHour.toString().padLeft(2, '0') + ":00";
   }
 
-  // Keep for DB storage
   double calculateTotalPrice() => boxPrice * selectedDuration;
 
-// Add for display
   String calculateTotalPriceFormatted() {
     final total = boxPrice * selectedDuration;
     return total == total.toInt()
-        ? total.toInt().toString()     // no .0 if integer
-        : total.toStringAsFixed(2);    // keep 2 decimal places if needed
+        ? total.toInt().toString()
+        : total.toStringAsFixed(2);
   }
 
 
@@ -536,7 +544,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
         width: screenW,
         child: Stack(
           children: [
-            // Green Header
             Container(
               padding: const EdgeInsets.only(top: 35),
               alignment: Alignment.topCenter,
@@ -548,7 +555,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
               ),
             ),
 
-            // Back Arrow
             Positioned(
               top: 40,
               left: 30,
@@ -560,7 +566,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
               ),
             ),
 
-            // Main Content Container
             Positioned(
               top: 160,
               child: Container(
@@ -579,7 +584,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Date Header
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -611,7 +615,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
 
                         const SizedBox(height: 20),
 
-                        // Date Selector
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                           decoration: BoxDecoration(
@@ -742,7 +745,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
 
                         const SizedBox(height: 30),
 
-                        // Price Summary
                         if (selectedDuration > 0)
                           Container(
                             padding: const EdgeInsets.all(16),
@@ -769,7 +771,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
 
                         const SizedBox(height: 20),
 
-                        // Team Info Section
                         const Text("Team Info", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                         const SizedBox(height: 12),
 
@@ -796,7 +797,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
 
                         const SizedBox(height: 30),
 
-                        // Book Now Button
                         SizedBox(
                           width: double.infinity,
                           height: 50,

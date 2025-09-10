@@ -64,6 +64,7 @@ class _homepageState extends State<homepage> {
     final screenH = MediaQuery.of(context).size.height;
 
     return Scaffold(
+      extendBody: true,
       body: Container(
         color: Colors.black,
         height: screenH,
@@ -182,7 +183,6 @@ class _homepageState extends State<homepage> {
                                       final int id = box['boxId'] ?? 0;
                                       final name = box['boxName'] ?? 'No Name';
 
-                                      // ✅ Price formatting logic
                                       final double priceValue = (box['boxPrice'] ?? 0).toDouble();
                                       final String priceText = priceValue == priceValue.toInt()
                                           ? priceValue.toInt().toString()
@@ -258,7 +258,7 @@ class _homepageState extends State<homepage> {
                                                     left: 20,
                                                     bottom: 20,
                                                     child: Text(
-                                                      "₹$priceText", // ✅ Updated display
+                                                      "₹$priceText",
                                                       style: const TextStyle(
                                                         color: Colors.white,
                                                         fontSize: 18,
@@ -289,21 +289,24 @@ class _homepageState extends State<homepage> {
 
             Align(
               alignment: Alignment.bottomCenter,
-              child: UserBottomBar(
-                currentIndex: 0,
-                onTap: (a) {
-                  if (a == 1) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => BookingHistoryPage()),
-                    );
-                  } else if (a == 2) {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (_) => accountdetail()),
-                    );
-                  }
-                },
+              child: SafeArea(
+                top: false,
+                child: UserBottomBar(
+                  currentIndex: 0,
+                  onTap: (a) {
+                    if (a == 1) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => BookingHistoryPage()),
+                      );
+                    } else if (a == 2) {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(builder: (_) => accountdetail()),
+                      );
+                    }
+                  },
+                ),
               ),
             ),
           ],

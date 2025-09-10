@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'shimmer_utils.dart';
 
 class EditBoxPage extends StatefulWidget {
   final String boxId;
@@ -63,7 +64,24 @@ class _EditBoxPageState extends State<EditBoxPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Box')),
       body: loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  ShimmerUtils.formFieldShimmer(),
+                  const SizedBox(height: 16),
+                  ShimmerUtils.formFieldShimmer(),
+                  const SizedBox(height: 16),
+                  ShimmerUtils.formFieldShimmer(),
+                  const SizedBox(height: 16),
+                  ShimmerUtils.formFieldShimmer(),
+                  const SizedBox(height: 16),
+                  ShimmerUtils.formFieldShimmer(),
+                  const SizedBox(height: 32),
+                  ShimmerUtils.buttonShimmer(),
+                ],
+              ),
+            )
           : Form(
               key: _formKey,
               child: ListView(

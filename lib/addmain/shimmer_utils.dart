@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
 class ShimmerUtils {
-  // Shimmer for text lines
   static Widget textShimmer({
     double height = 16,
     double width = double.infinity,
@@ -22,7 +21,6 @@ class ShimmerUtils {
     );
   }
 
-  // Shimmer for card-like containers
   static Widget cardShimmer({
     double height = 120,
     double width = double.infinity,
@@ -42,7 +40,6 @@ class ShimmerUtils {
     );
   }
 
-  // Shimmer for circular avatar/image
   static Widget circleShimmer({
     double size = 50,
   }) {
@@ -60,7 +57,6 @@ class ShimmerUtils {
     );
   }
 
-  // Shimmer for box cards (like in homepage)
   static Widget boxCardShimmer() {
     return Shimmer.fromColors(
       baseColor: Colors.grey[300]!,
@@ -77,7 +73,6 @@ class ShimmerUtils {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Box name shimmer
               Container(
                 height: 20,
                 width: 150,
@@ -87,7 +82,6 @@ class ShimmerUtils {
                 ),
               ),
               const SizedBox(height: 8),
-              // Address shimmer
               Container(
                 height: 16,
                 width: 200,
@@ -97,7 +91,6 @@ class ShimmerUtils {
                 ),
               ),
               const SizedBox(height: 8),
-              // Price shimmer
               Container(
                 height: 18,
                 width: 100,
@@ -107,7 +100,6 @@ class ShimmerUtils {
                 ),
               ),
               const Spacer(),
-              // Button shimmer
               Container(
                 height: 40,
                 width: double.infinity,

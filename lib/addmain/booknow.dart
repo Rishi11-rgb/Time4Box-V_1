@@ -1,10 +1,7 @@
-import 'dart:ffi';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
 import 'homepage.dart';
 
 
@@ -12,8 +9,8 @@ class DateHeaderPage extends StatefulWidget {
   final int boxId;
   final String boxName;
   final String ownerId;
-  final String openingTimeSlot; // Example: "10:0"
-  final String closingTimeSlot; // Example: "22:0"
+  final String openingTimeSlot;
+  final String closingTimeSlot;
 
   const DateHeaderPage({
     super.key,
@@ -32,10 +29,12 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
   late List<DateTime> weekDates;
   late DateTime selectedDate;
 
-  late List<String> allowedHours; // Converted from opening and closing slots
+  late List<String> allowedHours;
   int selectedDuration = 1;
 
   double boxPrice = 0;
+  String openingTimeSlot = "09:00"; // Default values
+  String closingTimeSlot = "22:00"; // Default values
 
   String? selectedStartHour;
 
@@ -52,8 +51,7 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
   void initState() {
     super.initState();
     _generateWeekFromToday();
-    _parseAllowedHours();
-    _fetchBoxPrice();
+    _fetchBoxDetails();
     fetchBookedSlots();
   }
 
@@ -65,10 +63,11 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
 
   void _parseAllowedHours() {
     // Parse strings like "10:0" -> 10 etc.
-    int openH = _parseHour(widget.openingTimeSlot);
-    int closeH = _parseHour(widget.closingTimeSlot);
+    int openH = _parseHour(openingTimeSlot);
+    int closeH = _parseHour(closingTimeSlot);
 
     allowedHours = [];
+    // Show all time slots, we'll handle availability in the dropdown
     for (int h = openH; h < closeH; h++) {
       String timeSlot = h.toString().padLeft(2, '0') + ":00";
       // Only add time slots that are not in the past
@@ -78,19 +77,14 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     }
   }
 
-  // Helper method to check if a time slot is in the past
   bool _isTimeSlotInPast(String timeSlot) {
-    // Get current IST time (UTC + 5:30)
     DateTime now = _getCurrentISTTime();
-
-    // If selected date is today, check if time slot has passed
     if (_isToday(selectedDate)) {
       int slotHour = _parseHour(timeSlot);
       int currentHour = now.hour;
-      int currentMinute = now.minute;
-
-      // If current time is past this slot, mark it as unavailable
-      if (slotHour < currentHour || (slotHour == currentHour && currentMinute >= 0)) {
+      // Only consider a time slot as past if the current hour has already passed
+      // For the current hour, we allow booking as long as there's still time left
+      if (slotHour < currentHour) {
         return true;
       }
     }
@@ -98,7 +92,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     return false;
   }
 
-  // Helper method to get current IST time
   DateTime _getCurrentISTTime() {
     return DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
   }
@@ -111,7 +104,7 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     }
   }
 
-  Future<void> _fetchBoxPrice() async {
+  Future<void> _fetchBoxDetails() async {
     try {
       final query = await FirebaseFirestore.instance
           .collection('box_detail')
@@ -120,9 +113,13 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
 
       if (query.docs.isNotEmpty) {
         final data = query.docs.first.data();
+        
+        // Extract opening and closing time slots from database
+        openingTimeSlot = data['openingTimeSlot']?.toString() ?? '09:00';
+        closingTimeSlot = data['closingTimeSlot']?.toString() ?? '22:00';
+        
+        // Extract box price
         final dynamic price = data['boxPrice'] ?? 1;
-        print('Fetched price: $price');
-
         double parsedPrice;
 
         if (price is int) {
@@ -138,17 +135,26 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
         setState(() {
           boxPrice = parsedPrice;
         });
+        
+        // Parse allowed hours after getting the time slots
+        _parseAllowedHours();
       } else {
-        // No docs found, fallback boxPrice
+        // No docs found, use fallback values
         setState(() {
           boxPrice = 1;
+          openingTimeSlot = '09:00';
+          closingTimeSlot = '22:00';
         });
+        _parseAllowedHours();
       }
     } catch (e) {
-      // In case of error, fallback price = 3
+      // In case of error, use fallback values
       setState(() {
         boxPrice = 3;
+        openingTimeSlot = '09:00';
+        closingTimeSlot = '22:00';
       });
+      _parseAllowedHours();
     }
   }
 
@@ -214,11 +220,8 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     }
   }
 
-  // Helper method to check for bookings being edited
   Future<void> _checkForEditingBookings(Set<String> slots, String dateStr) async {
     try {
-      // Check for any temporary locks in the booking_time collection
-      // These represent bookings that are currently being edited
       final editingBookingsSnapshot = await FirebaseFirestore.instance
           .collection('booking_time')
           .where('boxId', isEqualTo: widget.boxId)
@@ -229,7 +232,6 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
       for (var doc in editingBookingsSnapshot.docs) {
         final data = doc.data();
 
-        // Skip if this is a temp lock for the current user
         if (data['isTempLock'] == true && data['userId'] == FirebaseAuth.instance.currentUser?.uid) {
           continue;
         }
@@ -244,9 +246,7 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
           slots.add(i.toString().padLeft(2, '0') + ":00");
         }
       }
-    } catch (e) {
-      print('Error checking for editing bookings: $e');
-    }
+    } catch (e) {}
   }
 
   bool isSlotAvailable(String start, int duration) {
@@ -259,6 +259,12 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     return true;
   }
 
+  bool hasEnoughDuration(String start, int duration) {
+    int startHour = _parseHour(start);
+    int closeH = _parseHour(closingTimeSlot);
+    return (startHour + duration) <= closeH;
+  }
+
   String calculateEndTime(String startTime, int duration) {
     int startHour = _parseHour(startTime);
     int endHour = startHour + duration;
@@ -266,22 +272,17 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     return endHour.toString().padLeft(2, '0') + ":00";
   }
 
-  // Keep for DB storage
   double calculateTotalPrice() => boxPrice * selectedDuration;
 
-// Add for display
   String calculateTotalPriceFormatted() {
     final total = boxPrice * selectedDuration;
     return total == total.toInt()
-        ? total.toInt().toString()     // no .0 if integer
-        : total.toStringAsFixed(2);    // keep 2 decimal places if needed
+        ? total.toInt().toString()
+        : total.toStringAsFixed(2);
   }
 
 
   Future<void> saveBooking() async {
-    print("🚀 Starting booking process...");
-
-    // Step 1: Validate inputs
     if (selectedStartHour == null || selectedStartHour!.isEmpty) {
       throw Exception("Please select a start time");
     }
@@ -295,39 +296,16 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
       throw Exception("Invalid owner ID");
     }
 
-    print("✅ Input validation passed");
-
     final dateStr = DateFormat('yyyy-MM-dd').format(selectedDate);
     final calculatedEndTime = calculateEndTime(selectedStartHour!, selectedDuration);
-
-    // Step 2: Run all Firestore operations in parallel for speed
-    print("⚡ Running operations in parallel...");
-
-    // Start all async operations at once
-    final conflictCheckFuture = _checkConflicts(dateStr);
-    final userDataFuture = _getUserData(user);
-    final ownerDataFuture = _getOwnerData();
-
-    // Wait for all operations to complete
-    final results = await Future.wait([
-      conflictCheckFuture,
-      userDataFuture,
-      ownerDataFuture,
-    ]);
-
-    // Extract results
-    final hasConflict = results[0] as bool;
-    final userData = results[1] as Map<String, String>;
-    final ownerData = results[2] as Map<String, String>;
+    
+    final hasConflict = await _checkConflicts(dateStr);
+    final userData = await _getUserData(user);
+    final ownerData = await _getOwnerData();
 
     if (hasConflict) {
       throw Exception("Selected slot is already booked");
     }
-
-    print("✅ No conflicts found");
-
-    // Step 3: Save to both collections in parallel
-    print("💾 Saving to both collections in parallel...");
 
     final bookingData = {
       'boxId': widget.boxId,
@@ -358,16 +336,8 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
       'createdAt': FieldValue.serverTimestamp(),
     };
 
-    // Save both documents simultaneously
-    await Future.wait([
-      FirebaseFirestore.instance.collection('bookings').add(bookingData),
-      FirebaseFirestore.instance.collection('booking_time').add(bookingTimeData),
-    ]);
-
-    print("🎉 BOOKING COMPLETED SUCCESSFULLY!");
-    print("📅 Date: $dateStr");
-    print("⏰ Time: $selectedStartHour - $calculatedEndTime");
-    print("💰 Price: ₹${calculateTotalPrice()}");
+    await FirebaseFirestore.instance.collection('bookings').add(bookingData);
+    await FirebaseFirestore.instance.collection('booking_time').add(bookingTimeData);
   }
 
   // Helper method to check conflicts
@@ -433,9 +403,7 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
           };
         }
       }
-    } catch (e) {
-      print("⚠️ Warning: Could not fetch owner data: $e");
-    }
+    } catch (e) {}
 
     return {
       'name': 'Unknown Owner',
@@ -443,77 +411,7 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
     };
   }
 
-  // Function to read Firebase collections for reference
-  Future<void> readFirebaseCollections() async {
-    print("🔍 Reading Firebase collections for reference...");
-
-    // Read box_detail collection
-    print("\n📦 BOX_DETAIL COLLECTION:");
-    final boxDetailSnapshot = await FirebaseFirestore.instance
-        .collection('box_detail')
-        .limit(3)
-        .get();
-
-    for (var doc in boxDetailSnapshot.docs) {
-      print("Document ID: ${doc.id}");
-      print("Data: ${doc.data()}");
-      print("---");
-    }
-
-    // Read bookings collection
-    print("\n📅 BOOKINGS COLLECTION:");
-    final bookingsSnapshot = await FirebaseFirestore.instance
-        .collection('bookings')
-        .limit(3)
-        .get();
-
-    for (var doc in bookingsSnapshot.docs) {
-      print("Document ID: ${doc.id}");
-      print("Data: ${doc.data()}");
-      print("---");
-    }
-
-    // Read booking_time collection
-    print("\n⏰ BOOKING_TIME COLLECTION:");
-    final bookingTimeSnapshot = await FirebaseFirestore.instance
-        .collection('booking_time')
-        .limit(3)
-        .get();
-
-    for (var doc in bookingTimeSnapshot.docs) {
-      print("Document ID: ${doc.id}");
-      print("Data: ${doc.data()}");
-      print("---");
-    }
-
-    // Read users collection
-    print("\n👥 USERS COLLECTION:");
-    final usersSnapshot = await FirebaseFirestore.instance
-        .collection('users')
-        .limit(3)
-        .get();
-
-    for (var doc in usersSnapshot.docs) {
-      print("Document ID: ${doc.id}");
-      print("Data: ${doc.data()}");
-      print("---");
-    }
-
-    // Read boxowner collection
-    print("\n🏢 BOXOWNER COLLECTION:");
-    final boxownerSnapshot = await FirebaseFirestore.instance
-        .collection('boxowner')
-        .limit(3)
-        .get();
-
-    for (var doc in boxownerSnapshot.docs) {
-      print("Document ID: ${doc.id}");
-      print("Data: ${doc.data()}");
-      print("---");
-    }
-
-    print("✅ Firebase collections reading completed!");
-  }
+  
 
   bool _isToday(DateTime date) {
     final now = DateTime.now();
@@ -542,7 +440,7 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
               alignment: Alignment.topCenter,
               child: Image.asset("assert/img/Ball.png"),
               width: double.infinity,
-              height: 215,
+              height: 150,
               decoration: const BoxDecoration(
                 color: Color.fromRGBO(114, 204, 80, 1),
               ),
@@ -562,14 +460,19 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
 
             // Main Content Container
             Positioned(
-              top: 160,
+              top: 85,
+              left: 0,
+              right: 0,
+              bottom: 0,
               child: Container(
                 width: screenW,
-                height: screenH * 0.78,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
                 decoration: const BoxDecoration(
                   color: Color.fromRGBO(255, 250, 220, 1),
-                  borderRadius: BorderRadius.all(Radius.circular(30)),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(30),
+                    topRight: Radius.circular(30),
+                  ),
                 ),
                 child: isLoading
                     ? const Center(child: CircularProgressIndicator())
@@ -690,19 +593,41 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
                 )
                     : DropdownButtonFormField<String>(
                   decoration: const InputDecoration(labelText: "Start Time"),
-                  value: (selectedStartHour != null && allowedHours.contains(selectedStartHour!) && isSlotAvailable(selectedStartHour!, selectedDuration))
+                  value: (selectedStartHour != null && allowedHours.contains(selectedStartHour!) && isSlotAvailable(selectedStartHour!, selectedDuration) && hasEnoughDuration(selectedStartHour!, selectedDuration))
                       ? selectedStartHour
                       : null,
                   items: allowedHours.map((hour) {
-                    final available = isSlotAvailable(hour, selectedDuration);
+                    final availableSlot = isSlotAvailable(hour, selectedDuration);
+                    final enoughDuration = hasEnoughDuration(hour, selectedDuration);
+                    final available = availableSlot && enoughDuration;
+                    
+                    Color indicatorColor;
+                    String reasonText = "";
+                    
+                    if (!availableSlot) {
+                      indicatorColor = Colors.red;
+                      reasonText = " (Booked)";
+                    } else if (!enoughDuration) {
+                      indicatorColor = Colors.red;
+                      reasonText = " (Not enough time)";
+                    } else {
+                      indicatorColor = Colors.green;
+                    }
+                    
                     return DropdownMenuItem<String>(
                       value: available ? hour : null,
                       enabled: available,
                       child: Row(
                         children: [
-                          Icon(Icons.circle, size: 10, color: available ? Colors.green : Colors.red),
+                          Icon(Icons.circle, size: 10, color: indicatorColor),
                           const SizedBox(width: 8),
-                          Text(hour, style: TextStyle(color: available ? Colors.black : Colors.grey, fontWeight: available ? FontWeight.normal : FontWeight.bold)),
+                          Text(
+                            "$hour$reasonText",
+                            style: TextStyle(
+                              color: available ? Colors.black : Colors.grey,
+                              fontWeight: available ? FontWeight.normal : FontWeight.bold,
+                            ),
+                          ),
                         ],
                       ),
                     );
@@ -735,7 +660,12 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
                     if (value != null) {
                       setState(() {
                         selectedDuration = value;
+                        // Clear selected start hour as it might no longer be valid
+                        selectedStartHour = null;
                       });
+                      // Recalculate allowed hours based on new duration
+                      _parseAllowedHours();
+                      setState(() {});
                     }
                   },
                 ),
@@ -806,6 +736,15 @@ class _DateHeaderPageState extends State<DateHeaderPage> {
                                       try {
                                         await saveBooking();
                                         if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('Box successfully booked!'),
+                                              backgroundColor: Colors.green,
+                                              duration: Duration(seconds: 2),
+                                            ),
+                                          );
+                                          // Wait a moment before navigating
+                                          await Future.delayed(const Duration(seconds: 1));
                                           Navigator.pushReplacement(
                                             context,
                                             MaterialPageRoute(builder: (_) => const homepage()),

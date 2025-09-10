@@ -31,7 +31,6 @@ class _MyLoginState extends State<MyLogin> {
     setState(() => _isLoading = true);
 
     try {
-      // Sign in
       UserCredential userCredential = await FirebaseAuth.instance
           .signInWithEmailAndPassword(
         email: emailController.text.trim(),
@@ -81,30 +80,42 @@ class _MyLoginState extends State<MyLogin> {
       String message;
       switch (e.code) {
         case 'user-not-found':
-          message = 'No user found with this email.';
+          message = 'Wrong email';
           break;
         case 'wrong-password':
-          message = 'Incorrect password.';
+          message = 'Wrong password';
           break;
         case 'invalid-email':
-          message = 'Invalid email address.';
+          message = 'Wrong email';
+          break;
+        case 'invalid-credential':
+          // This covers cases where email/password combination is wrong
+          message = 'Wrong email or password';
           break;
         case 'user-disabled':
-          message = 'This account has been disabled.';
+          message = 'This account has been disabled';
           break;
         case 'too-many-requests':
-          message = 'Too many attempts. Please try again later.';
+          message = 'Too many attempts. Please try again later';
           break;
         default:
-          message = e.message ?? 'Login failed. Please try again.';
+          message = 'Login failed. Please try again';
       }
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
+        ),
+      );
     } catch (_) {
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('An unexpected error occurred')));
+        const SnackBar(
+          content: Text('An unexpected error occurred'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -119,7 +130,6 @@ class _MyLoginState extends State<MyLogin> {
         color: const Color.fromRGBO(255, 250, 220, 1), // same as signup bg
         child: Stack(
           children: [
-            // Top header image
             Image.asset(
               "assert/img/Group7.png",
               width: size.width,
@@ -127,7 +137,6 @@ class _MyLoginState extends State<MyLogin> {
 
             ),
 
-            // Main green rounded container
             Positioned(
               top: 170,
               child: Container(
@@ -163,7 +172,6 @@ class _MyLoginState extends State<MyLogin> {
                           ),
                           const SizedBox(height: 24),
 
-                          // Role selection
                           Row(
                             children: [
                               Radio<String>(
@@ -187,7 +195,6 @@ class _MyLoginState extends State<MyLogin> {
                           ),
                           const SizedBox(height: 24),
 
-                          // Email field
                           TextFormField(
                             controller: emailController,
                             keyboardType: TextInputType.emailAddress,
@@ -215,7 +222,6 @@ class _MyLoginState extends State<MyLogin> {
                           ),
                           const SizedBox(height: 16),
 
-                          // Password field
                           TextFormField(
                             controller: passwordController,
                             obscureText: _obscureText,
@@ -249,7 +255,6 @@ class _MyLoginState extends State<MyLogin> {
 
                           const SizedBox(height: 24),
 
-                          // Link to signup
                           Row(
                             children: [
                               const Text("Not a Member yet?",
@@ -272,7 +277,6 @@ class _MyLoginState extends State<MyLogin> {
                             ],
                           ),
 
-                          // Sign in button
                           Center(
                             child: ElevatedButton.icon(
                               onPressed: _isLoading ? null : login,

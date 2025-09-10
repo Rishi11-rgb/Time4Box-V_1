@@ -38,7 +38,6 @@ class _AdminDataState extends State<adminboxaddpage> {
     }
   }
 
-  // Upload image to Cloudinary and return the image URL
   Future<String> uploadImage(File imageFile) async {
     const cloudName = 'drczg6hqf'; // Cloudinary cloud name
     const preset = 'Time4box'; // Cloudinary upload preset
@@ -61,7 +60,6 @@ class _AdminDataState extends State<adminboxaddpage> {
     }
   }
 
-  // Submit Box data to Firestore
   Future<void> submitBoxData() async {
     if (_formKey.currentState!.validate()) {
       if (profileimage == null) {
@@ -81,17 +79,15 @@ class _AdminDataState extends State<adminboxaddpage> {
           final snapshot = await transaction.get(counterRef);
           int currentCount = snapshot.exists ? snapshot['count'] : 0;
 
-          // Increment counter
           transaction.set(counterRef, {'count': currentCount + 1});
-
-          // Add new box details to Firestore
+          
           final user = FirebaseAuth.instance.currentUser;
           final uid = user?.uid;
 
           transaction.set(boxCollection.doc(), {
             'boxId': currentCount + 1,
-            'boxOwnerId': uid, // ✅ Add this line
-            'ownerId': uid, // ✅ Also store as ownerId for consistency
+            'boxOwnerId': uid,
+            'ownerId': uid,
             'boxName': boxNameController.text.trim(),
             'boxAddress': boxAddressController.text.trim(),
             'boxPrice': double.tryParse(boxPriceController.text.trim()) ?? 0,
@@ -185,7 +181,6 @@ class _AdminDataState extends State<adminboxaddpage> {
               key: _formKey,
               child: Column(
                 children: [
-                  // Box Name
                   TextFormField(
                     controller: boxNameController,
                     validator: (value) =>
@@ -199,7 +194,6 @@ class _AdminDataState extends State<adminboxaddpage> {
                     ),
                   ),
                   SizedBox(height: spacing),
-                  // Box Address
                   TextFormField(
                     controller: boxAddressController,
                     validator: (value) =>
@@ -214,7 +208,6 @@ class _AdminDataState extends State<adminboxaddpage> {
                   ),
                   SizedBox(height: spacing),
 
-                  // Box Price
                   TextFormField(
                     controller: boxPriceController,
                     keyboardType: TextInputType.number,
@@ -237,7 +230,6 @@ class _AdminDataState extends State<adminboxaddpage> {
                   ),
                   SizedBox(height: 35),
 
-                  // Image Picker
                   GestureDetector(
                     onTap: pickImage,
                     child: Container(
@@ -251,7 +243,6 @@ class _AdminDataState extends State<adminboxaddpage> {
                   ),
                   SizedBox(height: 35),
 
-                  // Box Details
                   TextFormField(
                     controller: boxDetailsController,
                     maxLines: 3,
@@ -267,7 +258,6 @@ class _AdminDataState extends State<adminboxaddpage> {
                   ),
                   SizedBox(height: 35),
 
-                  // Opening Time Slot
                   TextFormField(
                     onTap: () {
                       _selectStartTime(context);
@@ -285,7 +275,6 @@ class _AdminDataState extends State<adminboxaddpage> {
                   ),
                   SizedBox(height: 35),
 
-                  // Closing Time Slot
                   TextFormField(
                     onTap: () {
                       _selectEndTime(context);
@@ -303,7 +292,6 @@ class _AdminDataState extends State<adminboxaddpage> {
                   ),
                   SizedBox(height: 30),
 
-                  // Save Button
                   SizedBox(
                     width: double.infinity,
                     height: size.height * 0.07,

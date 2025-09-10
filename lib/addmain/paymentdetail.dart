@@ -19,14 +19,12 @@ class paymentdetail extends StatelessWidget {
       width: screenSize.width,
       child: Stack(
         children: [
-          // Top Background Image
           SizedBox(
             width: double.infinity,
             height: 215,
             child: Image.asset("assert/img/Group7.png", fit: BoxFit.cover),
           ),
 
-          // Main Content
           Positioned(
             top: 170,
             child: Container(
@@ -44,7 +42,6 @@ class paymentdetail extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  // Slider
                   SizedBox(
                     height: 220,
                     child: PageView.builder(
@@ -83,7 +80,6 @@ class paymentdetail extends StatelessWidget {
                     ),
                   ),
 
-                  // Description + Payment Button
                   const SizedBox(height: 20),
                   Expanded(
                     child: SingleChildScrollView(

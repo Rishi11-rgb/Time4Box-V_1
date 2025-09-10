@@ -57,7 +57,6 @@ class _boxownerhomepageState extends State<boxownerhomepage> {
     super.dispose();
   }
 
-  /// Helper to remove .0 when the number is an integer
   String formatPrice(dynamic priceValue) {
     if (priceValue == null) return '0';
     double? priceDouble;
@@ -165,7 +164,7 @@ class _boxownerhomepageState extends State<boxownerhomepage> {
                                                   borderRadius: BorderRadius.circular(20),
                                                 ),
                                               ),
-                                              onPressed: null, // Disabled for box owner
+                                              onPressed: null,
                                               child: ClipRRect(
                                                 borderRadius: BorderRadius.circular(20),
                                                 child: Container(
@@ -181,8 +180,11 @@ class _boxownerhomepageState extends State<boxownerhomepage> {
                                                         fit: BoxFit.cover,
                                                         loadingBuilder: (context, child, progress) {
                                                           if (progress == null) return child;
-                                                          return const Center(
-                                                              child: CircularProgressIndicator());
+                                                          return SizedBox(
+                                                            width: screenW * 0.95,
+                                                            height: screenH * 0.23,
+                                                            child: ShimmerUtils.boxCardShimmer(),
+                                                          );
                                                         },
                                                         errorBuilder: (context, error, stackTrace) {
                                                           return const Center(child: Text('Image Load Error'));

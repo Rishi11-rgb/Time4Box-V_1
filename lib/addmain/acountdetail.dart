@@ -127,157 +127,171 @@ class accountdetail extends StatelessWidget {
     );
   }
 
-  // 🔹 Combined UI for both Box Owner and User
   Widget _buildAccountUI(BuildContext context, User user, bool isOwner) {
     Size size = MediaQuery.of(context).size;
 
-    return SafeArea(
-      child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Container(
-              height: size.height,
-              decoration: const BoxDecoration(
-                color: Color.fromRGBO(255, 250, 220, 1),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(50),
-                  topRight: Radius.circular(50),
-                ),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Card(
-                      elevation: 3,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            const CircleAvatar(
-                              backgroundImage: NetworkImage(
-                                "https://cdn-icons-png.flaticon.com/128/145/145867.png",
-                              ),
-                              radius: 45,
-                              backgroundColor: Colors.green,
-                            ),
-                            const SizedBox(width: 20),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          user.email?.split('@')[0].toUpperCase() ?? "GUEST",
-                                          style: const TextStyle(
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      IconButton(
-                                        onPressed: () {
-                                          _showEditProfileDialog(context, user, isOwner);
-                                        },
-                                        icon: const Icon(Icons.edit, color: Colors.green),
-                                        tooltip: 'Edit Profile',
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    user.email ?? "",
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection(isOwner ? 'boxowner' : 'users')
+          .doc(user.uid)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Center(child: ShimmerUtils.profileShimmer());
+        }
+
+        final data = snapshot.data?.data() as Map<String, dynamic>?;
+        final displayName = (data?['name'] as String?)?.trim().isNotEmpty == true
+            ? data!['name']
+            : (user.email?.split('@')[0] ?? 'GUEST');
+        final displayEmail = (data?['email'] as String?)?.trim().isNotEmpty == true
+            ? data!['email']
+            : (user.email ?? '');
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Container(
+                height: size.height,
+                decoration: const BoxDecoration(
+                  color: Color.fromRGBO(255, 250, 220, 1),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(50),
+                    topRight: Radius.circular(50),
                   ),
-                  const SizedBox(height: 40),
-
-                  // Show tiles based on role
-                  if (isOwner) ...[
-                    _buildTile(Icons.dashboard_customize_outlined, "Manage My Boxes", () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => _OwnerBoxListPage(ownerId: user.uid)));
-                    }),
-                    _buildTile(Icons.book_online, "View Bookings", () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => OwnerBookingsPage(ownerId: user.uid)));
-                    }),
-                    _buildTile(Icons.add_circle_outline, "Add Offline Booking", () {
-                      _showBoxSelectionDialog(context, user.uid);
-                    }),
-                    _buildTile(Icons.group, "About Us", () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutUsPage()));
-                    }),
-                  ] else ...[
-                    _buildTile(Icons.rate_review_outlined, "Rate Us", () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const feedbackk()));
-                    }),
-                    _buildTile(Icons.sports_cricket, "Register for your Box", () {
-                      _showBoxRequestDialog(context, user.email ?? "");
-                    }),
-                    _buildTile(Icons.group, "About Us", () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutUsPage()));
-                    }),
-                  ],
-
-                  const SizedBox(height: 40),
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 45,right: 45),
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          await FirebaseAuth.instance.signOut();
-                          Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(builder: (context) => const MyLogin()),
-                                (route) => false,
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color.fromRGBO(225, 255, 187, 1),
-                          foregroundColor: Colors.black87,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(50),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 50),
-                        ),
-                        child: Center(
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Card(
+                        elevation: 3,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
                           child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Icon(Icons.logout,size: 25,),
-                              SizedBox(width: 17.5,),
-                              Text('Logout', style: TextStyle(fontSize: 24)),
+                              const CircleAvatar(
+                                backgroundImage: NetworkImage(
+                                  "https://cdn-icons-png.flaticon.com/128/145/145867.png",
+                                ),
+                                radius: 45,
+                                backgroundColor: Colors.green,
+                              ),
+                              const SizedBox(width: 20),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            displayName.toString().toUpperCase(),
+                                            style: const TextStyle(
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        IconButton(
+                                          onPressed: () {
+                                            _showEditProfileDialog(context, user, isOwner);
+                                          },
+                                          icon: const Icon(Icons.edit, color: Colors.green),
+                                          tooltip: 'Edit Profile',
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      displayEmail,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  // const SizedBox(height: 200),
-                ],
+                    const SizedBox(height: 40),
+                    if (isOwner) ...[
+                      _buildTile(Icons.dashboard_customize_outlined, "Manage My Boxes", () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => _OwnerBoxListPage(ownerId: user.uid)));
+                      }),
+                      _buildTile(Icons.book_online, "View Bookings", () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => OwnerBookingsPage(ownerId: user.uid)));
+                      }),
+                      _buildTile(Icons.add_circle_outline, "Add Offline Booking", () {
+                        _showBoxSelectionDialog(context, user.uid);
+                      }),
+                      _buildTile(Icons.group, "About Us", () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutUsPage()));
+                      }),
+                    ] else ...[
+                      _buildTile(Icons.rate_review_outlined, "Rate Us", () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const feedbackk()));
+                      }),
+                      _buildTile(Icons.sports_cricket, "Register for your Box", () {
+                        _showBoxRequestDialog(context, user.email ?? "");
+                      }),
+                      _buildTile(Icons.group, "About Us", () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutUsPage()));
+                      }),
+                    ],
+                    const SizedBox(height: 40),
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 45,right: 45),
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            await FirebaseAuth.instance.signOut();
+                            Navigator.pushAndRemoveUntil(
+                              context,
+                              MaterialPageRoute(builder: (context) => const MyLogin()),
+                                  (route) => false,
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color.fromRGBO(225, 255, 187, 1),
+                            foregroundColor: Colors.black87,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 50),
+                          ),
+                          child: Center(
+                            child: Row(
+                              children: [
+                                Icon(Icons.logout,size: 25,),
+                                SizedBox(width: 17.5,),
+                                Text('Logout', style: TextStyle(fontSize: 24)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-      ),
+        );
+      },
     );
   }
 
-  // 🔹 Tile Builder
   Widget _buildTile(IconData icon, String title, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
@@ -316,7 +330,7 @@ class _OwnerBoxListPage extends StatelessWidget {
     final double radius = 50.0;
 
     return Scaffold(
-      backgroundColor: const Color.fromRGBO(114, 204, 80, 1), // Green
+      backgroundColor: const Color.fromRGBO(114, 204, 80, 1),
       appBar: AppBar(
         title: const Text('Manage My Boxes'),
         backgroundColor: const Color.fromRGBO(114, 204, 80, 1),
@@ -330,7 +344,7 @@ class _OwnerBoxListPage extends StatelessWidget {
       ),
       body: Container(
         decoration: BoxDecoration(
-          color: const Color.fromRGBO(255, 250, 220, 1), // Skin/cream
+          color: const Color.fromRGBO(255, 250, 220, 1),
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(radius),
             topRight: Radius.circular(radius),
@@ -422,7 +436,6 @@ void _showBoxRequestDialog(BuildContext context, String userEmail) {
   final messageController = TextEditingController();
 
   final _formKey = GlobalKey<FormState>();
-
   showDialog(
     context: context,
     builder: (context) => AlertDialog(
@@ -662,14 +675,15 @@ void _showEditProfileDialog(BuildContext context, User user, bool isOwner) {
                 keyboardType: TextInputType.emailAddress,
               ),
               const SizedBox(height: 16),
-              TextField(
-                controller: phoneController,
-                decoration: const InputDecoration(
-                  labelText: 'Phone Number',
-                  border: OutlineInputBorder(),
+              if (isOwner)
+                TextField(
+                  controller: phoneController,
+                  decoration: const InputDecoration(
+                    labelText: 'Phone Number',
+                    border: OutlineInputBorder(),
+                  ),
+                  keyboardType: TextInputType.phone,
                 ),
-                keyboardType: TextInputType.phone,
-              ),
               if (isLoading) ...[
                 const SizedBox(height: 16),
                 const CircularProgressIndicator(),
@@ -690,24 +704,62 @@ void _showEditProfileDialog(BuildContext context, User user, bool isOwner) {
 
               try {
                 final collection = isOwner ? 'boxowner' : 'users';
-                final updateData = {
-                  'name': nameController.text.trim(),
-                  'email': emailController.text.trim(),
-                  'phone': phoneController.text.trim(),
+                final String newName = nameController.text.trim();
+                final String newEmail = emailController.text.trim();
+                final String? currentEmail = user.email;
+
+                
+                final Map<String, dynamic> baseUpdate = {
+                  'name': newName,
                   'updatedAt': FieldValue.serverTimestamp(),
                 };
-
+                if (isOwner) {
+                  baseUpdate['phone'] = phoneController.text.trim();
+                }
                 await FirebaseFirestore.instance
                     .collection(collection)
                     .doc(user.uid)
-                    .set(updateData, SetOptions(merge: true));
-
-                // Update Firebase Auth email if it changed
-                if (emailController.text.trim() != user.email) {
-                  await user.updateEmail(emailController.text.trim());
+                    .set(baseUpdate, SetOptions(merge: true));
+                
+                if (newEmail != (currentEmail ?? '')) {
+                  try {
+                    await user.updateEmail(newEmail);
+                    await user.reload();
+                    // On success, mirror to Firestore
+                    await FirebaseFirestore.instance
+                        .collection(collection)
+                        .doc(user.uid)
+                        .set({'email': newEmail, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+                  } on FirebaseAuthException catch (e) {
+                    final isPasswordUser = user.providerData.any((p) => p.providerId == 'password');
+                    if (e.code == 'requires-recent-login') {
+                      if (isPasswordUser) {
+                        final reauthed = await _reauthenticateAndUpdateEmail(context, user, newEmail);
+                        if (reauthed) {
+                          await FirebaseFirestore.instance
+                              .collection(collection)
+                              .doc(user.uid)
+                              .set({'email': newEmail, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+                        } else {
+                          throw Exception('Reauthentication required to update email. Please sign in again.');
+                        }
+                      } else {
+                        await _showReauthSignOutDialog(context);
+                        throw Exception('Please sign in again, then try updating your email.');
+                      }
+                    } else if (e.code == 'email-already-in-use') {
+                      throw Exception('That email is already in use. Try a different email.');
+                    } else if (e.code == 'invalid-email') {
+                      throw Exception('That email address is not valid.');
+                    } else {
+                      throw Exception(e.message ?? 'Failed to update email');
+                    }
+                  }
                 }
-
                 Navigator.pop(context);
+                
+                await user.reload();
+                FirebaseAuth.instance.currentUser?.reload();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Profile updated successfully!'),
@@ -730,6 +782,92 @@ void _showEditProfileDialog(BuildContext context, User user, bool isOwner) {
           ),
         ],
       ),
+    ),
+  );
+}
+
+Future<bool> _reauthenticateAndUpdateEmail(BuildContext context, User user, String newEmail) async {
+  final passwordController = TextEditingController();
+  final formKey = GlobalKey<FormState>();
+  bool success = false;
+
+  await showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Reauthenticate to Update Email'),
+      content: Form(
+        key: formKey,
+        child: TextFormField(
+          controller: passwordController,
+          decoration: const InputDecoration(
+            labelText: 'Current Password',
+            border: OutlineInputBorder(),
+          ),
+          obscureText: true,
+          validator: (val) => (val == null || val.isEmpty) ? 'Enter your password' : null,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            if (!formKey.currentState!.validate()) return;
+            try {
+              final credential = EmailAuthProvider.credential(
+                email: user.email ?? '',
+                password: passwordController.text.trim(),
+              );
+              await user.reauthenticateWithCredential(credential);
+              await user.updateEmail(newEmail);
+              success = true;
+              // ignore: use_build_context_synchronously
+              Navigator.pop(context);
+            } on FirebaseAuthException catch (e) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(e.message ?? 'Reauthentication failed')),
+              );
+            }
+          },
+          child: const Text('Confirm'),
+        ),
+      ],
+    ),
+  );
+
+  return success;
+}
+
+Future<void> _showReauthSignOutDialog(BuildContext context) async {
+  await showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Sign in again required'),
+      content: const Text(
+        'Your account was signed in using a provider (e.g., Google). To change your email, please sign out and sign back in, then try again.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () async {
+            await FirebaseAuth.instance.signOut();
+            // ignore: use_build_context_synchronously
+            Navigator.pop(context);
+            // ignore: use_build_context_synchronously
+            Navigator.pushAndRemoveUntil(
+              context,
+              MaterialPageRoute(builder: (context) => const MyLogin()),
+                  (route) => false,
+            );
+          },
+          child: const Text('Sign out now'),
+        ),
+      ],
     ),
   );
 }

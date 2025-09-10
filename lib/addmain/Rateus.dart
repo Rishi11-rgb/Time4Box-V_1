@@ -31,7 +31,6 @@ class _feedbackkState extends State<feedbackk> {
     _loadUserData();
   }
 
-  // Check if user has already rated
   Future<void> _checkExistingRating() async {
     try {
       final user = FirebaseAuth.instance.currentUser;
@@ -48,65 +47,57 @@ class _feedbackkState extends State<feedbackk> {
           hasAlreadyRated = true;
           existingRating = ratingQuery.docs.first.data();
         });
-        print('⚠️ User has already rated: ${existingRating!['rating']} stars');
+        
       } else {
         setState(() {
           hasAlreadyRated = false;
         });
-        print('✅ User has not rated yet');
+        
       }
     } catch (e) {
-      print('❌ Error checking existing rating: $e');
+      
     }
   }
 
   Future<void> _loadUserData() async {
     try {
-      print('🔄 Loading user data from login...');
+      
       final user = FirebaseAuth.instance.currentUser;
       
       if (user != null) {
-        print('👤 User logged in: ${user.uid}');
-        print('📧 Auth email: ${user.email}');
-        print('👤 Auth display name: ${user.displayName}');
         
-        // Get user data from Firestore
+        
         final userDoc = await FirebaseFirestore.instance
             .collection('users')
             .doc(user.uid)
             .get();
         
         if (userDoc.exists) {
-          print('📄 Found user data in Firestore');
-          print('📄 Firestore name: ${userDoc['name']}');
-          print('📄 Firestore email: ${userDoc['email']}');
+          
           
           setState(() {
             userName = userDoc['name'] ?? user.displayName ?? 'Unknown User';
             userEmail = userDoc['email'] ?? user.email ?? 'No Email';
           });
           
-          print('✅ Set user name: $userName');
-          print('✅ Set user email: $userEmail');
+          
         } else {
-          print('⚠️ No Firestore data, using Auth data');
+          
           // Fallback to Firebase Auth data
           setState(() {
             userName = user.displayName ?? 'Unknown User';
             userEmail = user.email ?? 'No Email';
           });
           
-          print('✅ Set user name: $userName');
-          print('✅ Set user email: $userEmail');
+          
         }
         
-        // Check if user has already rated
         await _checkExistingRating();
       } else {
-        print('❌ No user logged in');
+        
       }
     } catch (e) {
-      print('❌ Error loading user data: $e');
+      
     } finally {
       setState(() {
         isLoading = false;
@@ -140,12 +131,7 @@ class _feedbackkState extends State<feedbackk> {
           return;
         }
 
-        // Save review to Firestore
-        print('📝 Saving review to Firebase...');
-        print('👤 User: ${userName ?? 'Unknown User'}');
-        print('📧 Email: ${userEmail ?? 'No Email'}');
-        print('⭐ Rating: $_rating');
-        print('💬 Feedback: ${feedbackController.text.trim()}');
+        
         
         final docRef = await FirebaseFirestore.instance.collection('reviews').add({
           'userId': user.uid,
@@ -156,7 +142,7 @@ class _feedbackkState extends State<feedbackk> {
           'createdAt': FieldValue.serverTimestamp(),
         });
         
-        print('✅ Review saved successfully with ID: ${docRef.id}');
+        
 
         // Update local state to prevent multiple submissions
         setState(() {
@@ -214,7 +200,7 @@ class _feedbackkState extends State<feedbackk> {
           (Route<dynamic> route) => false,
         );
       } catch (e) {
-        print('Error submitting feedback: $e');
+        
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error submitting feedback: $e'),

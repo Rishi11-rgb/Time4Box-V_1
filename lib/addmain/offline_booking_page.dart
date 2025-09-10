@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'shimmer_utils.dart';
 
 class OfflineBookingPage extends StatefulWidget {
   final int boxId;
@@ -29,6 +30,8 @@ class _OfflineBookingPageState extends State<OfflineBookingPage> {
   late List<String> allowedHours;
   int selectedDuration = 1;
   double boxPrice = 0;
+  String openingTimeSlot = "09:00"; // Default values
+  String closingTimeSlot = "22:00"; // Default values
   String? selectedStartHour;
   List<String> bookedSlots = [];
 
@@ -44,8 +47,7 @@ class _OfflineBookingPageState extends State<OfflineBookingPage> {
   void initState() {
     super.initState();
     _generateWeekFromToday();
-    _parseAllowedHours();
-    _fetchBoxPrice();
+    _fetchBoxDetails(); // Fetch box details including time slots
     fetchBookedSlots();
   }
 
@@ -56,8 +58,8 @@ class _OfflineBookingPageState extends State<OfflineBookingPage> {
   }
 
   void _parseAllowedHours() {
-    int openH = _parseHour(widget.openingTimeSlot);
-    int closeH = _parseHour(widget.closingTimeSlot);
+    int openH = _parseHour(openingTimeSlot);
+    int closeH = _parseHour(closingTimeSlot);
 
     allowedHours = [];
     for (int h = openH; h < closeH; h++) {
@@ -73,8 +75,9 @@ class _OfflineBookingPageState extends State<OfflineBookingPage> {
     if (_isToday(selectedDate)) {
       int slotHour = _parseHour(timeSlot);
       int currentHour = now.hour;
-      int currentMinute = now.minute;
-      if (slotHour < currentHour || (slotHour == currentHour && currentMinute >= 0)) {
+      // Only consider a time slot as past if the current hour has already passed
+      // For the current hour, we allow booking as long as there's still time left
+      if (slotHour < currentHour) {
         return true;
       }
     }
@@ -93,7 +96,7 @@ class _OfflineBookingPageState extends State<OfflineBookingPage> {
     }
   }
 
-  Future<void> _fetchBoxPrice() async {
+  Future<void> _fetchBoxDetails() async {
     try {
       final query = await FirebaseFirestore.instance
           .collection('box_detail')
@@ -102,6 +105,12 @@ class _OfflineBookingPageState extends State<OfflineBookingPage> {
 
       if (query.docs.isNotEmpty) {
         final data = query.docs.first.data();
+        
+        // Extract opening and closing time slots from database
+        openingTimeSlot = data['openingTimeSlot']?.toString() ?? '09:00';
+        closingTimeSlot = data['closingTimeSlot']?.toString() ?? '22:00';
+        
+        // Extract box price
         final dynamic price = data['boxPrice'] ?? 1;
         double parsedPrice;
 
@@ -118,15 +127,24 @@ class _OfflineBookingPageState extends State<OfflineBookingPage> {
         setState(() {
           boxPrice = parsedPrice;
         });
+        
+        // Parse allowed hours after getting the time slots
+        _parseAllowedHours();
       } else {
         setState(() {
           boxPrice = 1;
+          openingTimeSlot = '09:00';
+          closingTimeSlot = '22:00';
         });
+        _parseAllowedHours();
       }
     } catch (e) {
       setState(() {
         boxPrice = 3;
+        openingTimeSlot = '09:00';
+        closingTimeSlot = '22:00';
       });
+      _parseAllowedHours();
     }
   }
 

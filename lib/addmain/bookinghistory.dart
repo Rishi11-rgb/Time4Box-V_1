@@ -288,53 +288,55 @@ class _BookingHistoryPageState extends State<BookingHistoryPage> {
                 },
               ),
             ),
-            IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
-              onPressed: () async {
-                final confirm = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('Delete Booking'),
-                    content: const Text('Are you sure you want to delete this booking?'),
-                    actions: [
-                      TextButton(
-                          onPressed: () => Navigator.pop(context, false),
-                          child: const Text('Cancel')),
-                      TextButton(
-                          onPressed: () => Navigator.pop(context, true),
-                          child: const Text('Delete')),
-                    ],
-                  ),
-                );
-                if (confirm == true) {
-                  try {
-                    await doc.reference.delete();
-                    // Also delete from booking_time collection
-                    final bookingTimeQuery = await FirebaseFirestore.instance
-                        .collection('booking_time')
-                        .where('boxId', isEqualTo: doc['boxId'])
-                        .where('date', isEqualTo: doc['date'])
-                        .where('startTime', isEqualTo: doc['startTime'])
-                        .where('endTime', isEqualTo: doc['endTime'])
-                        .get();
+            // Only show delete button for past bookings
+            if (isPast)
+              IconButton(
+                icon: const Icon(Icons.delete, color: Colors.red),
+                onPressed: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Delete Booking'),
+                      content: const Text('Are you sure you want to delete this booking?'),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text('Cancel')),
+                        TextButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            child: const Text('Delete')),
+                      ],
+                    ),
+                  );
+                  if (confirm == true) {
+                    try {
+                      await doc.reference.delete();
+                      // Also delete from booking_time collection
+                      final bookingTimeQuery = await FirebaseFirestore.instance
+                          .collection('booking_time')
+                          .where('boxId', isEqualTo: doc['boxId'])
+                          .where('date', isEqualTo: doc['date'])
+                          .where('startTime', isEqualTo: doc['startTime'])
+                          .where('endTime', isEqualTo: doc['endTime'])
+                          .get();
 
-                    for (var bookingTimeDoc in bookingTimeQuery.docs) {
-                      await bookingTimeDoc.reference.delete();
+                      for (var bookingTimeDoc in bookingTimeQuery.docs) {
+                        await bookingTimeDoc.reference.delete();
+                      }
+                      print('✅ Booking deleted from both collections');
+                      fetchBookings();
+                    } catch (e) {
+                      print('❌ Error deleting booking: $e');
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Error deleting booking: $e'),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
                     }
-                    print('✅ Booking deleted from both collections');
-                    fetchBookings();
-                  } catch (e) {
-                    print('❌ Error deleting booking: $e');
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Error deleting booking: $e'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
                   }
-                }
-              },
-            ),
+                },
+              ),
           ]),
         ]),
       ),
@@ -578,16 +580,32 @@ class _EditBookingDialogState extends State<_EditBookingDialog> {
     int currentBookingStart = _parseHour(widget.doc['startTime'] ?? '');
     int currentBookingEnd = _parseHour(widget.doc['endTime'] ?? '');
 
-    for (int h = openH; h < closeH; h++) {
+    // Calculate maximum start hour based on duration to ensure enough consecutive time
+    int maxStartHour = closeH - currentDuration;
+
+    for (int h = openH; h <= maxStartHour; h++) {
       String timeSlot = h.toString().padLeft(2, '0') + ":00";
       allTimeSlots.add(timeSlot);
 
-      // Check if this time slot is available
-      bool isBooked = bookedSlots.contains(timeSlot);
+      // Check if this time slot and the required duration can be accommodated
+      bool canAccommodateDuration = true;
       bool isCurrentBookingSlot = (h >= currentBookingStart && h < currentBookingEnd);
+      
+      // Check if all required consecutive hours are available
+      for (int i = 0; i < currentDuration; i++) {
+        String checkSlot = (h + i).toString().padLeft(2, '0') + ":00";
+        bool isBooked = bookedSlots.contains(checkSlot);
+        bool isPartOfCurrentBooking = ((h + i) >= currentBookingStart && (h + i) < currentBookingEnd);
+        
+        // If any slot in the duration range is booked by another booking, it's not available
+        if (isBooked && !isPartOfCurrentBooking) {
+          canAccommodateDuration = false;
+          break;
+        }
+      }
 
-      // Add to available slots if not booked OR if it's part of current booking
-      if (!isBooked || isCurrentBookingSlot) {
+      // Add to available slots if it can accommodate the duration OR if it's part of current booking
+      if (canAccommodateDuration || isCurrentBookingSlot) {
         availableTimeSlots.add(timeSlot);
       }
     }
@@ -720,50 +738,75 @@ class _EditBookingDialogState extends State<_EditBookingDialog> {
                 border: OutlineInputBorder(),
               ),
               value: selectedStartTime != null && selectedStartTime!.isNotEmpty ? selectedStartTime : null,
-              items: allTimeSlots.map((time) {
-                final isAvailable = availableTimeSlots.contains(time);
-                final isCurrentBooking = time == widget.doc['startTime'];
+              items: () {
+                // Create a map to ensure unique values and prevent duplicates
+                Map<String, bool> uniqueTimeSlots = {};
+                
+                final currentBookingTime = widget.doc['startTime'] as String? ?? '';
+                
+                // Add all available time slots
+                for (String time in availableTimeSlots) {
+                  if (time.isNotEmpty) {
+                    uniqueTimeSlots[time] = true;
+                  }
+                }
+                
+                // Always ensure current booking time is included if it exists
+                if (currentBookingTime.isNotEmpty) {
+                  uniqueTimeSlots[currentBookingTime] = availableTimeSlots.contains(currentBookingTime);
+                }
+                
+                // Convert to sorted list
+                List<String> sortedTimeSlots = uniqueTimeSlots.keys.toList();
+                sortedTimeSlots.sort();
+                
+                print('Creating dropdown with ${sortedTimeSlots.length} unique time slots: $sortedTimeSlots');
+                
+                // Create dropdown items
+                return sortedTimeSlots.map((time) {
+                  final isAvailable = uniqueTimeSlots[time] ?? false;
+                  final isCurrentBooking = time == currentBookingTime;
 
-                // Calculate time range for display
-                final startHour = _parseHour(time);
-                final endHour = startHour + currentDuration;
-                final endTime = endHour.toString().padLeft(2, '0') + ":00";
-                final timeRange = "$time - $endTime";
+                  // Calculate time range for display
+                  final startHour = _parseHour(time);
+                  final endHour = startHour + currentDuration;
+                  final endTime = endHour.toString().padLeft(2, '0') + ":00";
+                  final timeRange = "$time - $endTime";
 
-                return DropdownMenuItem<String>(
-                  value: isAvailable || isCurrentBooking ? time : null,
-                  enabled: isAvailable || isCurrentBooking,
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.circle,
-                        size: 10,
-                        color: isAvailable ? Colors.green : Colors.red,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        timeRange,
-                        style: TextStyle(
-                          color: isAvailable ? Colors.black : Colors.grey,
-                          fontWeight: isCurrentBooking ? FontWeight.bold : FontWeight.normal,
+                  return DropdownMenuItem<String>(
+                    value: time, // Always use time as value (no null values)
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.circle,
+                          size: 10,
+                          color: isAvailable ? Colors.green : Colors.red,
                         ),
-                      ),
-                      if (isCurrentBooking)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 8),
-                          child: Text(
-                            '(Current)',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.blue,
-                              fontStyle: FontStyle.italic,
-                            ),
+                        const SizedBox(width: 8),
+                        Text(
+                          timeRange,
+                          style: TextStyle(
+                            color: isAvailable ? Colors.black : Colors.grey,
+                            fontWeight: isCurrentBooking ? FontWeight.bold : FontWeight.normal,
                           ),
                         ),
-                    ],
-                  ),
-                );
-              }).toList(),
+                        if (isCurrentBooking)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 8),
+                            child: Text(
+                              '(Current)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.blue,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                }).toList();
+              }(),
               onChanged: (value) {
                 if (value != null) {
                   setState(() {
@@ -777,27 +820,18 @@ class _EditBookingDialogState extends State<_EditBookingDialog> {
 
             const SizedBox(height: 16),
 
-            // Duration Dropdown
-            DropdownButtonFormField<int>(
+            // Duration Display (Read-only)
+            TextFormField(
+              initialValue: '$currentDuration Hour${currentDuration > 1 ? 's' : ''}',
               decoration: const InputDecoration(
                 labelText: 'Duration',
                 border: OutlineInputBorder(),
+                suffixIcon: Icon(Icons.lock, color: Colors.grey),
               ),
-              value: currentDuration,
-              items: [1, 2, 3, 4, 5, 6]
-                  .map((hours) => DropdownMenuItem(
-                        value: hours,
-                        child: Text("$hours Hour${hours > 1 ? 's' : ''}"),
-                      ))
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    currentDuration = value;
-                    _updateEndTime();
-                  });
-                }
-              },
+              readOnly: true,
+              style: const TextStyle(
+                color: Colors.grey,
+              ),
             ),
 
             const SizedBox(height: 16),
