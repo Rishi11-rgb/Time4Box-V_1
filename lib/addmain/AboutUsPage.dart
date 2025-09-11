@@ -161,7 +161,6 @@ class AboutUsPage extends StatelessWidget {
                     const SizedBox(height: 8),
                     _buildDeveloperRow("Deep Faldu", "23020201051"),
                     const SizedBox(height: 24),
-
                     const Text(
                       "\"CricketBox\" is a college project designed to help cricket box owners and players connect in the most modern, efficient way. Book your favorite cricket ground with ease!",
                       style: TextStyle(
